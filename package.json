@@ -1,8 +1,8 @@
 {
   "name": "butter-bear",
   "displayName": "Butter Bear",
-  "description": "10 warm golden themes (Dark, Light, Soft, Midnight, Mocha, Storm, Rose, Forest, AMOLED, HC) + a pixel bear pet that lives in your sidebar, grows, and prestiges.",
-  "version": "3.1.0",
+  "description": "12 warm golden themes (incl. One Dark Pro and Bearded-style variants) + a pixel bear cub in your sidebar that grows up, plays, keeps you healthy and watches Claude Code for you.",
+  "version": "3.2.0",
   "publisher": "butterdev",
   "license": "MIT",
   "icon": "butter.png",
@@ -49,7 +49,12 @@
     "pet",
     "pixel art",
     "virtual pet",
-    "pomodoro"
+    "pomodoro",
+    "one dark",
+    "one dark pro",
+    "bearded theme",
+    "claude code",
+    "claude"
   ],
   "categories": [
     "Themes",
@@ -113,6 +118,16 @@
         "label": "Butter HC",
         "uiTheme": "hc-black",
         "path": "./themes/butter-hc.json"
+      },
+      {
+        "label": "Butter One",
+        "uiTheme": "vs-dark",
+        "path": "./themes/butter-one.json"
+      },
+      {
+        "label": "Butter Bearded",
+        "uiTheme": "vs-dark",
+        "path": "./themes/butter-bearded.json"
       }
     ],
     "commands": [
@@ -160,6 +175,31 @@
         "command": "butter.renameBear",
         "title": "Rename Bear",
         "category": "Butter"
+      },
+      {
+        "command": "butter.logWater",
+        "title": "I Drank Water 💧",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.stretchNow",
+        "title": "Stretch Now",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.connectClaude",
+        "title": "Connect Claude Code to the Bear",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.disconnectClaude",
+        "title": "Disconnect Claude Code",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.togglePet",
+        "title": "Hide / Show Pixel Bear",
+        "category": "Butter"
       }
     ],
     "configuration": {
@@ -202,20 +242,11 @@
             "honey",
             "cocoa",
             "polar",
-            "grizzly"
+            "grizzly",
+            "panda"
           ],
           "default": "honey",
           "description": "Fur colour of the pixel bear."
-        },
-        "butter.pet.size": {
-          "type": "string",
-          "enum": [
-            "small",
-            "medium",
-            "large"
-          ],
-          "default": "medium",
-          "description": "Pixel size of the bear (32, 48 or 64 px)."
         },
         "butter.pet.wander": {
           "type": "boolean",
@@ -244,6 +275,67 @@
           "default": 5,
           "minimum": 1,
           "description": "Length of the break after a focus session in minutes."
+        },
+        "butter.pet.cubHeight": {
+          "type": "number",
+          "default": 20,
+          "minimum": 14,
+          "maximum": 64,
+          "description": "Height in pixels of the bear as a newborn cub."
+        },
+        "butter.pet.adultHeight": {
+          "type": "number",
+          "default": 30,
+          "minimum": 14,
+          "maximum": 64,
+          "description": "Height in pixels of the fully grown bear (Legend Bear). The bear grows smoothly from cub to adult as it earns XP."
+        },
+        "butter.pet.friends": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Extra bear friends that wander, play ball and greet each other (0–2)."
+        },
+        "butter.pet.friendNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Names for the bear friends (default: Maple, Pip)."
+        },
+        "butter.pet.sounds": {
+          "type": "boolean",
+          "default": false,
+          "description": "Little procedural bear sounds when petted, celebrating or when Claude needs you."
+        },
+        "butter.pet.waterGoal": {
+          "type": "number",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 20,
+          "description": "Daily water goal in glasses (0 hides the water meter)."
+        },
+        "butter.focus.calm": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep the bear calm during focus sessions: no wandering, fewer speech bubbles, no health nags."
+        },
+        "butter.claude.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "React to Claude Code once connected (run \"Butter: Connect Claude Code to the Bear\")."
+        },
+        "butter.claude.port": {
+          "type": "number",
+          "default": 47824,
+          "description": "Loopback port the bear listens on for Claude Code hook events. Reconnect after changing."
+        },
+        "butter.claude.notify": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a notification when Claude has been waiting for you for 30 s and VS Code is not focused."
         }
       }
     },
@@ -257,7 +349,14 @@
           "when": "config.butter.companion.enabled && config.butter.pet.enabled"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "command": "butter.togglePet",
+        "key": "ctrl+alt+b",
+        "mac": "ctrl+alt+b"
+      }
+    ]
   },
   "scripts": {
     "compile": "tsc -p ./",

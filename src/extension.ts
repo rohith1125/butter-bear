@@ -19,7 +19,7 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(companion);
 
     const view = new PetViewProvider(context.extensionUri);
-    pet = new PetController(companion, view);
+    pet = new PetController(context, companion, view);
     context.subscriptions.push(
       view,
       vscode.window.registerWebviewViewProvider(PetViewProvider.viewId, view, {
@@ -139,6 +139,8 @@ export function activate(context: vscode.ExtensionContext): void {
         `Errors fixed:      ${bear.totalErrorsFixed}`,
         `Times fed:         ${bear.totalFed} honey total`,
         `Session keystrokes: ${bear.sessionKeystrokes}`,
+        ``,
+        ...(pet ? pet.todayLines() : []),
       ].join('\n');
 
       vscode.window.showInformationMessage(lines, { modal: true }, 'Feed Bear 🍯', 'Close').then((action) => {
@@ -167,7 +169,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const themes = [
         'Butter Dark', 'Butter Light', 'Butter Soft',
         'Butter Midnight', 'Butter Mocha', 'Butter Storm',
-        'Butter Rose', 'Butter Forest', 'Butter AMOLED', 'Butter HC'
+        'Butter Rose', 'Butter Forest', 'Butter AMOLED', 'Butter HC',
+        'Butter One', 'Butter Bearded'
       ];
       const current = vscode.workspace
         .getConfiguration()
@@ -197,6 +200,14 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('butter.toggleFocus', needsBear(p => p.toggleFocus())),
     vscode.commands.registerCommand('butter.chooseHat', needsBear(p => p.chooseHat())),
     vscode.commands.registerCommand('butter.renameBear', needsBear(p => p.rename())),
+    vscode.commands.registerCommand('butter.logWater', needsBear(p => p.logWater())),
+    vscode.commands.registerCommand('butter.stretchNow', needsBear(p => p.stretchNow())),
+    vscode.commands.registerCommand('butter.connectClaude', needsBear(p => p.connectClaude())),
+    vscode.commands.registerCommand('butter.disconnectClaude', needsBear(p => p.disconnectClaude())),
+    vscode.commands.registerCommand('butter.togglePet', async () => {
+      const cfg = vscode.workspace.getConfiguration('butter.pet');
+      await cfg.update('enabled', !cfg.get<boolean>('enabled', true), vscode.ConfigurationTarget.Global);
+    }),
 
     // ─── Companion Mood (legacy) ─────────────────────────────────────────────
     vscode.commands.registerCommand('butter.companionMood', () => {

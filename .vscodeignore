@@ -10,3 +10,4 @@ tsconfig.json
 *.vsix
 out/test/**
 media/**/*.md
+scripts/**

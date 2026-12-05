@@ -5,11 +5,13 @@ export type ToPet =
   | { type: 'state'; state: PetSnapshot }
   | { type: 'react'; reaction: PetReaction; message?: string }
   | { type: 'say'; message: string }
-  | { type: 'focus'; remainingMs: number; totalMs: number; phase: 'focus' | 'break' | 'off' };
+  | { type: 'focus'; remainingMs: number; totalMs: number; phase: 'focus' | 'break' | 'off' }
+  | { type: 'react'; reaction: 'typing'; fast: boolean }
+  | { type: 'claude'; state: string; text?: string };
 
 export type PetReaction =
   | 'typing' | 'celebrate' | 'sad' | 'eat' | 'levelup' | 'stretch'
-  | 'sleep' | 'wake' | 'hungry' | 'drink' | 'hop' | 'wave';
+  | 'sleep' | 'wake' | 'hungry' | 'drink' | 'hop' | 'wave' | 'alert';
 
 export interface PetSnapshot {
   name: string;
@@ -21,16 +23,23 @@ export interface PetSnapshot {
   streak: number;
   hat: string;
   coat: string;
-  size: string;
+  heightPx: number;
+  growth: number;
   wander: boolean;
   activity: string;
+  sounds: boolean;
+  water: number;
+  waterGoal: number;
+  calm: boolean;
+  friends: { name: string; coat: string; hat: string }[];
 }
 
 /** Messages the webview sends back. */
 type FromPet =
   | { type: 'ready' }
   | { type: 'petted' }
-  | { type: 'command'; command: 'feed' | 'focus' | 'stats' | 'hat' };
+  | { type: 'jump' }
+  | { type: 'command'; command: 'feed' | 'focus' | 'stats' | 'hat' | 'water' };
 
 export class PetViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
   static readonly viewId = 'butter.bearView';
@@ -41,6 +50,9 @@ export class PetViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   private disposables: vscode.Disposable[] = [];
   private readonly onPettedEmitter = new vscode.EventEmitter<void>();
   readonly onPetted = this.onPettedEmitter.event;
+  private readonly onJumpEmitter = new vscode.EventEmitter<void>();
+  readonly onJump = this.onJumpEmitter.event;
+  private lastClaude: ToPet | undefined;
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 
@@ -80,7 +92,18 @@ export class PetViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     this.post(msg);
   }
 
+  typing(fast: boolean): void {
+    this.post({ type: 'react', reaction: 'typing', fast });
+  }
+
+  claude(state: string, text?: string): void {
+    const msg: ToPet = { type: 'claude', state, text };
+    this.lastClaude = state === 'needs' || state === 'thinking' || state === 'editing' || state === 'running' ? msg : undefined;
+    this.post(msg);
+  }
+
   private flush(): void {
+    if (this.lastClaude) { setTimeout(() => this.lastClaude && this.post(this.lastClaude), 300); }
     if (this.lastState) { this.post({ type: 'state', state: this.lastState }); }
     if (this.lastFocus) { this.post(this.lastFocus); }
   }
@@ -94,12 +117,14 @@ export class PetViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     switch (msg.type) {
       case 'ready': this.flush(); break;
       case 'petted': this.onPettedEmitter.fire(); break;
+      case 'jump': this.onJumpEmitter.fire(); break;
       case 'command': {
         const map = {
           feed: 'butter.feedBear',
           focus: 'butter.toggleFocus',
           stats: 'butter.bearStats',
           hat: 'butter.chooseHat',
+          water: 'butter.logWater',
         } as const;
         const cmd = map[msg.command];
         if (cmd) { void vscode.commands.executeCommand(cmd); }
@@ -135,6 +160,7 @@ export class PetViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     <button data-cmd="feed" title="Feed the bear (uses honey)">🍯 Feed</button>
     <button data-act="ball" title="Throw the ball">⚽ Play</button>
     <button data-cmd="focus" id="focusbtn" title="Start or stop a focus session">⏱ Focus</button>
+    <button data-cmd="water" title="I drank a glass of water">💧</button>
     <button data-cmd="hat" title="Pick a hat">🎩</button>
   </div>
 <script nonce="${nonce}" src="${js}"></script>
@@ -144,6 +170,7 @@ export class PetViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
 
   dispose(): void {
     this.onPettedEmitter.dispose();
+    this.onJumpEmitter.dispose();
     this.disposables.forEach(d => d.dispose());
   }
 }

@@ -1,12 +1,16 @@
 # 🧈 Butter Bear
 
-> 10 warm golden themes + a pixel bear that lives in your sidebar. Pet it. Feed it. Watch it grow. Prestige.
+> 12 warm golden themes + a pixel bear cub that lives in your sidebar, grows up as you code, keeps you healthy, and tells you when Claude Code needs you.
+
+![Butter Bear playing in the sidebar](docs/img/bear.gif)
 
 ---
 
 ## Themes
 
-All 10 variants share **amber keywords** as the brand anchor — warm, readable, Darcula-calibrated.
+All 12 variants share **amber keywords** as the brand anchor: warm, readable, Darcula-calibrated. Every theme keeps comments at **≥ 4.5:1 contrast**.
+
+![All 12 Butter themes](docs/img/themes-grid.png)
 
 | Theme | Vibe | Best For |
 |-------|------|----------|
@@ -15,41 +19,86 @@ All 10 variants share **amber keywords** as the brand anchor — warm, readable,
 | **Butter Soft** | Desaturated amber | 2am sessions |
 | **Butter Midnight** | Navy + amber | Serious late-night |
 | **Butter Mocha** | Espresso brown | Coffee shop aesthetic |
-| **Butter Storm** | Steel blue + amber | Tokyo Night fans 🔥 |
-| **Butter Rose** | Warm rose + amber | Designers, Catppuccin fans 🔥 |
+| **Butter Storm** | Steel blue + amber | Tokyo Night fans |
+| **Butter Rose** | Warm rose + amber | Designers, Catppuccin fans |
 | **Butter Forest** | Deep green + amber | Nature lovers |
-| **Butter AMOLED** | Pure black + amber | OLED battery savings 🔥 |
+| **Butter AMOLED** | Pure black + amber | OLED battery savings |
 | **Butter HC** | Max contrast | Accessibility (WCAG AAA) |
+| **Butter One** 🆕 | One Dark Pro's slate + golden keywords | One Dark Pro fans |
+| **Butter Bearded** 🆕 | Bearded's deep navy, neon accents + honey | Bearded Theme fans |
+
+<details><summary>See every theme up close</summary>
+
+| | |
+|---|---|
+| ![Butter Dark](docs/img/themes/butter-dark.png) | ![Butter Light](docs/img/themes/butter-light.png) |
+| ![Butter Soft](docs/img/themes/butter-soft.png) | ![Butter Midnight](docs/img/themes/butter-midnight.png) |
+| ![Butter Mocha](docs/img/themes/butter-mocha.png) | ![Butter Storm](docs/img/themes/butter-storm.png) |
+| ![Butter Rose](docs/img/themes/butter-rose.png) | ![Butter Forest](docs/img/themes/butter-forest.png) |
+| ![Butter AMOLED](docs/img/themes/butter-amoled.png) | ![Butter HC](docs/img/themes/butter-hc.png) |
+| ![Butter One](docs/img/themes/butter-one.png) | ![Butter Bearded](docs/img/themes/butter-bearded.png) |
+
+</details>
 
 Switch themes anytime: `Ctrl+Shift+P` → **Switch Butter Theme**
 
 ---
 
-## The Pixel Bear 🐻 (new in 3.1)
+## The Pixel Bear 🐻
 
 A tiny pixel-art bear lives in the **Explorer sidebar** (drag the *Butter Bear* view into the bottom panel if you prefer). It's drawn in code, pixel by pixel, so it stays crisp at any zoom.
 
-![Pixel bear in different coats, hats and moods](docs/img/pixel-bear.png)
+![Bear moods: cub to adult, sleeping, celebrating, Claude needs you, eating, friends](docs/img/bear-moods.png)
 
-| It… | When |
-|-----|------|
-| Wanders, blinks, sits | You're idle |
-| Taps its paws | You're typing |
-| Curls up and snoozes 💤 | You've been away a while |
-| Jumps with sparkles ✨ | Clean save, long terminal command passes |
-| Looks worried (with a tear) | Save with errors, terminal command fails |
-| Eats a honey pot 🍯 | You feed it |
-| Hearts ♥ | You click (pet) it. Double-click to make it hop |
-| Chases the ball ⚽ | Click anywhere on the ground, or hit **Play** |
-| Stretches / sips water 💧 | Gentle health reminder every hour of active coding |
-| Waves "welcome back" | You return after 10+ minutes away |
-| Cheers your 🔥 streak | First code of each day in a row |
+### It grows up 🐣 → 🐻
 
-**Focus sessions** — hit **⏱ Focus** for a 25-minute session (status bar countdown included). When it ends the bear stretches with you, you earn +30 XP and +2 🍯, then a 5-minute break.
+Your bear starts as a **~20 px newborn cub** (big head, tiny body) and grows smoothly into a **~30 px adult** as it earns XP. Both heights are yours to tweak: `butter.pet.cubHeight` and `butter.pet.adultHeight`.
 
-**Hats** unlock as the bear grows: beanie → party hat & bow (Tiny Cub) → chef (Young Bear) → wizard (Adult) → crown (Legend). After your first prestige, all hats stay unlocked. Prestige stars twinkle above the hat.
+### Play with it
 
-**Coats:** honey, cocoa, polar, grizzly. **Sizes:** small / medium / large.
+- **Pet it**: click, or rub the cursor over it → hearts.
+- **Pick it up**: drag and drop it; it tumbles down and lands.
+- **Ball**: click the ground or ⚽ **Play**; it chases and pushes the ball.
+- **Feed it** 🍯: spend honey for XP (3× when starving).
+- **Hats** 🎩: beanie, bow, flower, santa, party, cap, top hat, wizard, crown (unlock by growth stage).
+- **Coats**: honey, cocoa, polar, grizzly, panda.
+- **Friends**: up to two extra bears (`butter.pet.friends`) that wander, play and greet each other.
+- Optional cute procedural sounds (`butter.pet.sounds`).
+
+### It reacts to your work
+
+- Taps its paws while you type, and **sweats** when you type really fast.
+- Celebrates clean saves and passing terminal commands; worries about errors and failed commands.
+- Sleeps when you're away, then gives you a **welcome-back recap** (including what Claude did meanwhile).
+- Sleepy at night, daily coding **streak** 🔥.
+
+### It looks after you
+
+- **Focus sessions** ⏱ (25 + 5 min, status-bar countdown, +30 XP). The bear stays calm and quiet while you focus.
+- **Water** 💧: tap the button each glass; daily goal on the HUD (`butter.pet.waterGoal`).
+- **Stretch breaks** with rotating tips, after each hour of *active* coding (`butter.pet.reminderMinutes`).
+- **Today** stats in *Bear Stats*: saves, errors fixed, typing minutes, focus sessions, Claude tasks, water.
+
+### Claude Code buddy 🤖
+
+Run **Butter: Connect Claude Code to the Bear** once. The bear then shows what Claude is doing in any terminal:
+
+| Claude | Bear |
+|--------|------|
+| Thinking / reading code | Thought bubbles |
+| Editing files / running commands | Busy bubble with what it's doing |
+| Finished | Celebrates, +10 XP |
+| **Needs your OK** | Jumps and waves. **Click the bear** to jump to Claude's terminal |
+| Failed (rate limit, overload…) | Worried, tells you why |
+
+If VS Code isn't focused for 30 s while Claude waits, you get a notification.
+
+How it works, safely:
+- Adds small hooks to `~/.claude/settings.json` that send hook events to `127.0.0.1` only. A backup (`settings.json.butter-backup`) is written first, your own hooks are kept, and a file it can't understand is never touched.
+- Requests from web pages are refused. The bear never approves anything for you.
+- **Butter: Disconnect Claude Code** removes exactly its own hooks.
+
+---
 
 ## The Status Bar Bear
 
@@ -91,17 +140,22 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
 | Command | What it does |
 |---------|-------------|
 | `Butter: Feed the Bear 🍯` | Spend honey for XP |
-| `Butter: Bear Stats` | Full stats modal |
-| `Butter: Switch Butter Theme` | Pick from all 10 themes |
+| `Butter: Bear Stats` | Full stats + today's numbers |
+| `Butter: Switch Butter Theme` | Pick from all 12 themes |
 | `Butter: Toggle Butter Bear` | Hide/show the status bar bear |
 | `Butter: Show Pixel Bear` | Reveal the pixel bear view |
+| `Butter: Hide / Show Pixel Bear` | `Ctrl+Alt+B` |
 | `Butter: Start / Stop Focus Session` | 25-min focus + 5-min break |
+| `Butter: I Drank Water 💧` | Log a glass of water |
+| `Butter: Stretch Now` | Stretch with the bear |
 | `Butter: Choose Bear Hat` | Dress up (hats unlock by stage) |
 | `Butter: Rename Bear` | Give your bear a name |
+| `Butter: Connect Claude Code to the Bear` | Bear reacts to Claude Code |
+| `Butter: Disconnect Claude Code` | Remove the bear's hooks |
 
 ### Settings
 
-```json
+```jsonc
 {
   "butter.companion.enabled": true,
   "butter.companion.morningGreeting": true,
@@ -110,13 +164,24 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
 
   "butter.pet.enabled": true,
   "butter.pet.name": "Butter",
-  "butter.pet.coat": "honey",          // honey | cocoa | polar | grizzly
-  "butter.pet.size": "medium",         // small | medium | large
+  "butter.pet.coat": "honey",          // honey | cocoa | polar | grizzly | panda
+  "butter.pet.cubHeight": 20,          // px as a newborn cub (14–64)
+  "butter.pet.adultHeight": 30,        // px fully grown (14–64)
+  "butter.pet.friends": 0,             // 0–2 extra bears
+  "butter.pet.friendNames": [],
   "butter.pet.wander": true,
+  "butter.pet.sounds": false,
+  "butter.pet.waterGoal": 8,           // glasses a day, 0 = hide
   "butter.pet.reminderMinutes": 60,    // 0 = off
   "butter.pet.terminalReactions": true,
+
   "butter.focus.minutes": 25,
-  "butter.focus.breakMinutes": 5
+  "butter.focus.breakMinutes": 5,
+  "butter.focus.calm": true,           // quiet bear during focus
+
+  "butter.claude.enabled": true,
+  "butter.claude.port": 47824,
+  "butter.claude.notify": true
 }
 ```
 
