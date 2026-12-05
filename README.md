@@ -1,6 +1,6 @@
 # 🧈 Butter Bear
 
-> 10 warm golden themes + a bear that lives in your status bar. Feed it. Watch it grow. Prestige.
+> 10 warm golden themes + a pixel bear that lives in your sidebar. Pet it. Feed it. Watch it grow. Prestige.
 
 ---
 
@@ -25,7 +25,33 @@ Switch themes anytime: `Ctrl+Shift+P` → **Switch Butter Theme**
 
 ---
 
-## The Bear
+## The Pixel Bear 🐻 (new in 3.1)
+
+A tiny pixel-art bear lives in the **Explorer sidebar** (drag the *Butter Bear* view into the bottom panel if you prefer). It's drawn in code, pixel by pixel, so it stays crisp at any zoom.
+
+![Pixel bear in different coats, hats and moods](docs/img/pixel-bear.png)
+
+| It… | When |
+|-----|------|
+| Wanders, blinks, sits | You're idle |
+| Taps its paws | You're typing |
+| Curls up and snoozes 💤 | You've been away a while |
+| Jumps with sparkles ✨ | Clean save, long terminal command passes |
+| Looks worried (with a tear) | Save with errors, terminal command fails |
+| Eats a honey pot 🍯 | You feed it |
+| Hearts ♥ | You click (pet) it. Double-click to make it hop |
+| Chases the ball ⚽ | Click anywhere on the ground, or hit **Play** |
+| Stretches / sips water 💧 | Gentle health reminder every hour of active coding |
+| Waves "welcome back" | You return after 10+ minutes away |
+| Cheers your 🔥 streak | First code of each day in a row |
+
+**Focus sessions** — hit **⏱ Focus** for a 25-minute session (status bar countdown included). When it ends the bear stretches with you, you earn +30 XP and +2 🍯, then a 5-minute break.
+
+**Hats** unlock as the bear grows: beanie → party hat & bow (Tiny Cub) → chef (Young Bear) → wizard (Adult) → crown (Legend). After your first prestige, all hats stay unlocked. Prestige stars twinkle above the hat.
+
+**Coats:** honey, cocoa, polar, grizzly. **Sizes:** small / medium / large.
+
+## The Status Bar Bear
 
 Butter Bear lives in your status bar and reacts to what you're doing:
 
@@ -68,6 +94,10 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
 | `Butter: Bear Stats` | Full stats modal |
 | `Butter: Switch Butter Theme` | Pick from all 10 themes |
 | `Butter: Toggle Butter Bear` | Hide/show the status bar bear |
+| `Butter: Show Pixel Bear` | Reveal the pixel bear view |
+| `Butter: Start / Stop Focus Session` | 25-min focus + 5-min break |
+| `Butter: Choose Bear Hat` | Dress up (hats unlock by stage) |
+| `Butter: Rename Bear` | Give your bear a name |
 
 ### Settings
 
@@ -76,7 +106,17 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
   "butter.companion.enabled": true,
   "butter.companion.morningGreeting": true,
   "butter.companion.showMessages": true,
-  "butter.companion.activityTimeout": 30000
+  "butter.companion.activityTimeout": 30000,
+
+  "butter.pet.enabled": true,
+  "butter.pet.name": "Butter",
+  "butter.pet.coat": "honey",          // honey | cocoa | polar | grizzly
+  "butter.pet.size": "medium",         // small | medium | large
+  "butter.pet.wander": true,
+  "butter.pet.reminderMinutes": 60,    // 0 = off
+  "butter.pet.terminalReactions": true,
+  "butter.focus.minutes": 25,
+  "butter.focus.breakMinutes": 5
 }
 ```
 
@@ -92,6 +132,8 @@ Every Butter theme follows four principles from JetBrains' Darcula:
 2. **Never pure white text** — cream/muted foreground (~5.5:1 contrast) is the sweet spot
 3. **Functionally distinct syntax** — each token type has its own color family
 4. **Muted base, vivid accents** — amber pops without neon glare
+
+**Readable comments:** every theme keeps comments at **≥ 4.5:1 contrast** (WCAG AA for body text) while staying clearly quieter than code (~12:1).
 
 *Exceptions: AMOLED uses pure black intentionally (battery savings on OLED). HC uses maximum contrast intentionally (WCAG AAA accessibility).*
 

@@ -1,8 +1,8 @@
 {
   "name": "butter-bear",
   "displayName": "Butter Bear",
-  "description": "10 warm golden themes (Dark, Light, Soft, Midnight, Mocha, Storm, Rose, Forest, AMOLED, HC) + a growing bear companion with prestige system.",
-  "version": "3.0.1",
+  "description": "10 warm golden themes (Dark, Light, Soft, Midnight, Mocha, Storm, Rose, Forest, AMOLED, HC) + a pixel bear pet that lives in your sidebar, grows, and prestiges.",
+  "version": "3.1.0",
   "publisher": "butterdev",
   "license": "MIT",
   "icon": "butter.png",
@@ -45,7 +45,11 @@
     "tokyo night",
     "bear",
     "companion",
-    "gamification"
+    "gamification",
+    "pet",
+    "pixel art",
+    "virtual pet",
+    "pomodoro"
   ],
   "categories": [
     "Themes",
@@ -136,6 +140,26 @@
         "command": "butter.companionMood",
         "title": "Show Bear's Mood",
         "category": "Butter"
+      },
+      {
+        "command": "butter.showBear",
+        "title": "Show Pixel Bear",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.toggleFocus",
+        "title": "Start / Stop Focus Session",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.chooseHat",
+        "title": "Choose Bear Hat",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.renameBear",
+        "title": "Rename Bear",
+        "category": "Butter"
       }
     ],
     "configuration": {
@@ -160,8 +184,79 @@
           "type": "boolean",
           "default": true,
           "description": "Show state-change notifications from Butter Bear."
+        },
+        "butter.pet.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the pixel bear in the Explorer sidebar (drag the view to the panel if you prefer)."
+        },
+        "butter.pet.name": {
+          "type": "string",
+          "default": "Butter",
+          "maxLength": 20,
+          "description": "Your bear's name."
+        },
+        "butter.pet.coat": {
+          "type": "string",
+          "enum": [
+            "honey",
+            "cocoa",
+            "polar",
+            "grizzly"
+          ],
+          "default": "honey",
+          "description": "Fur colour of the pixel bear."
+        },
+        "butter.pet.size": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "default": "medium",
+          "description": "Pixel size of the bear (32, 48 or 64 px)."
+        },
+        "butter.pet.wander": {
+          "type": "boolean",
+          "default": true,
+          "description": "Let the bear wander around when idle. Off when the OS asks for reduced motion."
+        },
+        "butter.pet.reminderMinutes": {
+          "type": "number",
+          "default": 60,
+          "minimum": 0,
+          "description": "Minutes of active coding between gentle water / stretch reminders. 0 turns them off."
+        },
+        "butter.pet.terminalReactions": {
+          "type": "boolean",
+          "default": true,
+          "description": "React to terminal commands: cheer when a long command passes, worry when one fails (needs shell integration)."
+        },
+        "butter.focus.minutes": {
+          "type": "number",
+          "default": 25,
+          "minimum": 1,
+          "description": "Length of a focus session in minutes."
+        },
+        "butter.focus.breakMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "description": "Length of the break after a focus session in minutes."
         }
       }
+    },
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "butter.bearView",
+          "name": "Butter Bear",
+          "icon": "butter.png",
+          "when": "config.butter.companion.enabled && config.butter.pet.enabled"
+        }
+      ]
     }
   },
   "scripts": {
@@ -169,9 +264,13 @@
     "watch": "tsc -watch -p ./",
     "package": "vsce package",
     "publish": "vsce publish",
-    "lint": "eslint src --ext ts"
+    "lint": "eslint src --ext ts",
+    "pretest": "npm run compile",
+    "test": "node --test out/test/*.test.js",
+    "vscode:prepublish": "npm run compile"
   },
   "devDependencies": {
+    "@types/node": "^20.0.0",
     "@types/vscode": "^1.80.0",
     "@vscode/vsce": "^2.22.0",
     "typescript": "^5.3.0"
