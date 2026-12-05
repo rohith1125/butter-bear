@@ -78,3 +78,48 @@ test('terminal reactions', () => {
   assert.equal(terminalReaction(130, 9_000), 'none');
   assert.equal(terminalReaction(undefined, 9_000), 'none');
 });
+
+import { bearHeight, friends, growthFraction, stretchTip, todayAsOf, freshToday, TypingMeter, waterMessage } from '../petLogic';
+
+test('bear grows smoothly from cub to adult height', () => {
+  assert.equal(bearHeight(0, 20, 30), 20);
+  assert.equal(bearHeight(1850, 20, 30), 25);
+  assert.equal(bearHeight(3700, 20, 30), 30);
+  assert.equal(bearHeight(99999, 20, 30), 30);
+  assert.equal(growthFraction(-5), 0);
+});
+
+test('height settings are clamped and adult never smaller than cub', () => {
+  assert.equal(bearHeight(3700, 40, 25), 40);
+  assert.equal(bearHeight(0, 2, 30), 14);
+  assert.equal(bearHeight(3700, 20, 500), 64);
+  assert.equal(bearHeight(0, NaN, 30), 20);
+});
+
+test('today counters roll over at midnight', () => {
+  const t = { ...freshToday('2026-12-04'), saves: 9 };
+  assert.equal(todayAsOf(t, '2026-12-04').saves, 9);
+  assert.equal(todayAsOf(t, '2026-12-05').saves, 0);
+  assert.equal(todayAsOf(undefined, '2026-12-05').day, '2026-12-05');
+});
+
+test('typing meter measures edits per second in a window', () => {
+  const m = new TypingMeter(2000);
+  let r = 0;
+  for (let i = 0; i < 20; i++) { r = m.hit(1000 + i * 50); }
+  assert.equal(r, 10);
+  assert.equal(m.hit(10_000), 0.5);
+});
+
+test('health copy', () => {
+  assert.equal(stretchTip(-1), stretchTip(6));
+  assert.match(waterMessage(3, 8), /3\/8/);
+  assert.match(waterMessage(8, 8), /Goal reached/);
+});
+
+test('friends: 0..2 with custom names', () => {
+  assert.equal(friends(0).length, 0);
+  assert.equal(friends(5).length, 2);
+  assert.equal(friends(1, ['  Honey  '])[0].name, 'Honey');
+  assert.equal(friends(2, [''])[0].name, 'Maple');
+});

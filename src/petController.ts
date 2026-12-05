@@ -3,14 +3,19 @@ import { ActivityState, Companion, CompanionListener } from './companion';
 import { GROWTH_STAGES } from './bearState';
 import { PetSnapshot, PetViewProvider } from './petView';
 import {
-  effectiveHat, formatClock, formatDuration, HATS, isHatUnlocked, isReturnFromAway, terminalReaction,
+  bearHeight, effectiveHat, FAST_TYPING, formatClock, formatDuration, friends, growthFraction, HATS,
+  isHatUnlocked, isReturnFromAway, stretchTip, terminalReaction, TypingMeter, waterMessage,
 } from './petLogic';
+import { ClaudeBridge, parentPid } from './claudeBridge';
+import { AwayDigest, ClaudeUpdate, DEFAULT_PORT, UnknownShapeError } from './claudeHooks';
 
 const TYPING_THROTTLE_MS = 800;
 const REMINDER_CHECK_MS = 30_000;
 const ACTIVE_WINDOW_MS = 2 * 60_000;
 const FOCUS_XP = 30;
 const FOCUS_HONEY = 2;
+const CLAUDE_TASK_XP = 10;
+const NEEDS_NOTIFY_MS = 30_000;
 
 type FocusPhase = 'off' | 'focus' | 'break';
 
@@ -19,9 +24,12 @@ export class PetController implements CompanionListener, vscode.Disposable {
   private disposables: vscode.Disposable[] = [];
   private lastTypingSent = 0;
   private lastActive = 0;
+  private lastTypingMinute = 0;
   private activeMsSinceReminder = 0;
   private reminderFlip = false;
+  private stretchIndex = Math.floor(Math.random() * 7);
   private reminderTimer: ReturnType<typeof setInterval> | undefined;
+  private meter = new TypingMeter();
 
   private focusPhase: FocusPhase = 'off';
   private focusEndsAt = 0;
@@ -31,10 +39,19 @@ export class PetController implements CompanionListener, vscode.Disposable {
 
   private terminalStarts = new WeakMap<object, number>();
 
-  constructor(private readonly companion: Companion, private readonly view: PetViewProvider) {
+  private bridge: ClaudeBridge;
+  private digest = new AwayDigest();
+  private needsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly companion: Companion,
+    private readonly view: PetViewProvider,
+  ) {
     this.focusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 99);
     this.focusItem.command = 'butter.toggleFocus';
     this.disposables.push(this.focusItem);
+    this.bridge = new ClaudeBridge((u, pid) => this.onClaude(u, pid));
   }
 
   start(): void {
@@ -47,22 +64,27 @@ export class PetController implements CompanionListener, vscode.Disposable {
         this.companion.bearState.addXP(1);
         this.push();
       }),
+      this.view.onJump(() => void this.jumpToClaude()),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('butter.pet')) { this.push(); }
+        if (e.affectsConfiguration('butter.pet') || e.affectsConfiguration('butter.focus')) { this.push(); }
+        if (e.affectsConfiguration('butter.claude')) { void this.startBridge(); }
       }),
     );
 
     this.reminderTimer = setInterval(() => this.checkReminder(), REMINDER_CHECK_MS);
     this.watchTerminals();
+    void this.startBridge();
   }
 
   // ─── Snapshot ──────────────────────────────────────────────────────────────
 
+  private cfg() { return vscode.workspace.getConfiguration('butter'); }
+
   private snapshot(): PetSnapshot {
     const bear = this.companion.bearState;
-    const cfg = vscode.workspace.getConfiguration('butter.pet');
+    const cfg = this.cfg();
     return {
-      name: cfg.get<string>('name', 'Butter').trim() || 'Butter',
+      name: cfg.get<string>('pet.name', 'Butter').trim() || 'Butter',
       stageLevel: bear.stage.level,
       stageName: bear.stage.name,
       prestige: bear.prestigeLevel,
@@ -70,18 +92,24 @@ export class PetController implements CompanionListener, vscode.Disposable {
       honey: bear.honey,
       streak: bear.streak,
       hat: effectiveHat(bear.hat, bear.stage.level, bear.prestigeLevel),
-      coat: cfg.get<string>('coat', 'honey'),
-      size: cfg.get<string>('size', 'medium'),
-      wander: cfg.get<boolean>('wander', true),
+      coat: cfg.get<string>('pet.coat', 'honey'),
+      heightPx: bearHeight(bear.xp, cfg.get<number>('pet.cubHeight', 20), cfg.get<number>('pet.adultHeight', 30)),
+      growth: growthFraction(bear.xp),
+      wander: cfg.get<boolean>('pet.wander', true),
       activity: this.companion.activity,
+      sounds: cfg.get<boolean>('pet.sounds', false),
+      water: bear.today.water,
+      waterGoal: Math.max(0, cfg.get<number>('pet.waterGoal', 8)),
+      calm: cfg.get<boolean>('focus.calm', true),
+      friends: friends(cfg.get<number>('pet.friends', 0), cfg.get<string[]>('pet.friendNames', [])),
     };
   }
 
-  private push(): void {
-    this.view.setState(this.snapshot());
-  }
+  private push(): void { this.view.setState(this.snapshot()); }
 
   private get name(): string { return this.snapshot().name; }
+
+  private get calmNow(): boolean { return this.focusPhase === 'focus' && this.cfg().get<boolean>('focus.calm', true); }
 
   // ─── Companion events ─────────────────────────────────────────────────────
 
@@ -89,15 +117,17 @@ export class PetController implements CompanionListener, vscode.Disposable {
     const now = Date.now();
     if (isReturnFromAway(this.lastActive, now)) {
       const away = formatDuration(now - this.lastActive);
-      const lines = [
-        `Welcome back! You were away ${away}. I kept your seat warm.`,
-        `Oh hi! ${away} away. I napped the whole time.`,
-        `Back after ${away}! Let's pick up where we left off.`,
-      ];
-      this.view.react('wave', pick(lines));
+      const recap = this.digest.lines();
+      this.digest.clear();
+      const head = pick([`Welcome back! Away ${away}.`, `Oh hi! ${away} away.`, `Back after ${away}!`]);
+      this.view.react('wave', recap.length ? `${head} While you were away: ${recap.join(' · ')}` : `${head} I kept your seat warm.`);
     }
     if (now - this.lastActive < ACTIVE_WINDOW_MS) {
-      this.activeMsSinceReminder += Math.min(now - this.lastActive, ACTIVE_WINDOW_MS);
+      this.activeMsSinceReminder += now - this.lastActive;
+    }
+    if (now - this.lastTypingMinute >= 60_000) {
+      this.lastTypingMinute = now;
+      this.companion.bearState.bumpToday('typingMinutes');
     }
     this.lastActive = now;
 
@@ -107,42 +137,41 @@ export class PetController implements CompanionListener, vscode.Disposable {
       this.push();
     }
 
+    const rate = this.meter.hit(now);
     if (now - this.lastTypingSent > TYPING_THROTTLE_MS) {
       this.lastTypingSent = now;
-      this.view.react('typing');
+      this.view.typing(rate >= FAST_TYPING);
     }
   }
 
   onSave(errorCount: number): void {
-    if (errorCount > 0) {
-      const msg = errorCount === 1 ? 'One error left. We got this.' : `${errorCount} errors. One at a time.`;
-      this.view.react('sad', msg);
+    if (errorCount > 0 && !this.calmNow) {
+      this.view.react('sad', errorCount === 1 ? 'One error left. We got this.' : `${errorCount} errors. One at a time.`);
     }
   }
 
   onActivity(state: ActivityState, message: string): void {
     this.push();
+    const quiet = this.calmNow ? undefined : message;
     switch (state) {
-      case 'celebrating': this.view.react('celebrate', message); break;
+      case 'celebrating': this.view.react('celebrate', quiet); break;
       case 'levelup': this.view.react('levelup', message); break;
       case 'hungry':
-      case 'starving': this.view.react('hungry', message); break;
+      case 'starving': this.view.react('hungry', quiet); break;
       case 'morning': this.view.react('wave', message); break;
-      case 'thinking': this.view.say(message); break;
-      default: break; // coding/idle/resting are shown through the snapshot
+      case 'thinking': if (quiet) { this.view.say(quiet); } break;
+      default: break;
     }
   }
 
-  onStateChanged(): void {
-    this.push();
-  }
+  onStateChanged(): void { this.push(); }
 
   onFed(message: string): void {
     this.view.react('eat', message);
     this.push();
   }
 
-  // ─── Hats ─────────────────────────────────────────────────────────────────
+  // ─── Hats & name ──────────────────────────────────────────────────────────
 
   async chooseHat(): Promise<void> {
     const bear = this.companion.bearState;
@@ -178,12 +207,28 @@ export class PetController implements CompanionListener, vscode.Disposable {
     this.view.react('hop', `${name.trim()}! I love it.`);
   }
 
+  // ─── Water & stretching ───────────────────────────────────────────────────
+
+  logWater(): void {
+    const t = this.companion.bearState.bumpToday('water');
+    const goal = Math.max(0, this.cfg().get<number>('pet.waterGoal', 8));
+    this.push();
+    const reached = goal > 0 && t.water === goal;
+    this.view.react(reached ? 'celebrate' : 'drink', reached ? `💧 ${goal} glasses! Goal reached 🎉` : `💧 Glug! ${t.water}${goal ? `/${goal}` : ''} today`);
+  }
+
+  stretchNow(): void {
+    this.stretchIndex++;
+    this.view.react('stretch', `Stretch with ${this.name}! ${stretchTip(this.stretchIndex)}`);
+    this.activeMsSinceReminder = 0;
+  }
+
   // ─── Focus sessions ───────────────────────────────────────────────────────
 
   toggleFocus(): void {
     if (this.focusPhase === 'off') {
       this.startPhase('focus');
-      this.view.react('hop', `Focus time! I'll guard the ${formatDuration(this.focusTotalMs)}.`);
+      this.view.react('hop', `Focus time! I'll stay quiet for ${formatDuration(this.focusTotalMs)}.`);
     } else {
       this.stopFocus();
       this.view.say('Focus stopped. Ready when you are.');
@@ -194,11 +239,9 @@ export class PetController implements CompanionListener, vscode.Disposable {
     const cfg = vscode.workspace.getConfiguration('butter.focus');
     const minutes = phase === 'focus' ? cfg.get<number>('minutes', 25) : cfg.get<number>('breakMinutes', 5);
     this.focusPhase = phase;
-    this.focusTotalMs = Math.max(1, minutes) * 60_000;
-    this.focusEndsAt = Date.now() + this.focusTotalMs;
-    if (this.focusTimer === undefined) {
-      this.focusTimer = setInterval(() => this.focusTick(), 1000);
-    }
+    this.focusTotalMs = Math.max(1, Math.min(180, minutes)) * 60_000;
+    this.focusEndsAt = Date.now() + this.focusTotalMs;    // wall clock: survives sleep, like Snootle
+    if (this.focusTimer === undefined) { this.focusTimer = setInterval(() => this.focusTick(), 1000); }
     this.focusTick();
   }
 
@@ -214,20 +257,21 @@ export class PetController implements CompanionListener, vscode.Disposable {
     const remaining = this.focusEndsAt - Date.now();
     if (remaining <= 0) { this.finishPhase(); return; }
     this.view.focus(this.focusPhase, remaining, this.focusTotalMs);
-    const icon = this.focusPhase === 'focus' ? '$(watch)' : '$(coffee)';
-    this.focusItem.text = `${icon} ${formatClock(remaining)}`;
+    this.focusItem.text = `${this.focusPhase === 'focus' ? '$(watch)' : '$(coffee)'} ${formatClock(remaining)}`;
     this.focusItem.tooltip = this.focusPhase === 'focus' ? 'Butter focus session. Click to stop.' : 'Break time. Click to stop.';
     this.focusItem.show();
   }
 
   private finishPhase(): void {
-    const showMessages = vscode.workspace.getConfiguration('butter').get('companion.showMessages', true);
+    const showMessages = this.cfg().get('companion.showMessages', true);
     if (this.focusPhase === 'focus') {
       const bear = this.companion.bearState;
       bear.addHoney(FOCUS_HONEY);
       bear.addXP(FOCUS_XP);
+      bear.bumpToday('focusSessions');
       this.startPhase('break');
-      this.view.react('stretch', 'Focus done! Stand up and stretch with me 🙆');
+      this.stretchIndex++;
+      this.view.react('stretch', `Focus done! Stretch with me 🙆 ${stretchTip(this.stretchIndex)}`);
       if (showMessages) {
         void vscode.window.showInformationMessage(
           `🐻 Focus session done! +${FOCUS_XP} XP, +${FOCUS_HONEY} 🍯. Take a short break.`, 'Skip break',
@@ -238,33 +282,32 @@ export class PetController implements CompanionListener, vscode.Disposable {
       this.stopFocus();
       this.view.react('wave', 'Break over! Another round?');
       if (showMessages) {
-        void vscode.window.showInformationMessage('🐻 Break over!', 'Start another focus').then((a) => {
-          if (a) { this.toggleFocus(); }
-        });
+        void vscode.window.showInformationMessage('🐻 Break over!', 'Start another focus').then((a) => { if (a) { this.toggleFocus(); } });
       }
     }
   }
 
-  // ─── Health reminders ─────────────────────────────────────────────────────
+  // ─── Health reminders (active time only, quiet during focus) ──────────────
 
   private checkReminder(): void {
-    const minutes = vscode.workspace.getConfiguration('butter.pet').get<number>('reminderMinutes', 60);
-    if (!minutes || minutes <= 0 || this.focusPhase === 'break') { return; }
+    const minutes = this.cfg().get<number>('pet.reminderMinutes', 60);
+    if (!minutes || minutes <= 0 || this.focusPhase !== 'off') { return; }
     if (this.activeMsSinceReminder < minutes * 60_000) { return; }
-    if (Date.now() - this.lastActive > ACTIVE_WINDOW_MS) { return; } // only nudge while you're here
+    if (Date.now() - this.lastActive > ACTIVE_WINDOW_MS) { return; }
     this.activeMsSinceReminder = 0;
     this.reminderFlip = !this.reminderFlip;
     if (this.reminderFlip) {
-      this.view.react('drink', pick(['Sip some water? 💧', 'Hydration check! 💧', 'Water break, then back to it.']));
+      const goal = Math.max(0, this.cfg().get<number>('pet.waterGoal', 8));
+      this.view.react('drink', `${waterMessage(this.companion.bearState.today.water, goal)} Tap 💧 when you do.`);
     } else {
-      this.view.react('stretch', pick(['Stretch break! Roll those shoulders.', 'Look away from the screen for 20 seconds 👀', 'Stand up and stretch with me!']));
+      this.stretchIndex++;
+      this.view.react('stretch', `Stretch break! ${stretchTip(this.stretchIndex)}`);
     }
   }
 
   // ─── Terminal ─────────────────────────────────────────────────────────────
 
   private watchTerminals(): void {
-    // Shell integration events exist from VS Code 1.93; feature-detect for older hosts.
     const win = vscode.window as unknown as {
       onDidStartTerminalShellExecution?: vscode.Event<{ execution: object }>;
       onDidEndTerminalShellExecution?: vscode.Event<{ execution: object; exitCode: number | undefined }>;
@@ -273,23 +316,128 @@ export class PetController implements CompanionListener, vscode.Disposable {
     this.disposables.push(
       win.onDidStartTerminalShellExecution((e) => this.terminalStarts.set(e.execution, Date.now())),
       win.onDidEndTerminalShellExecution((e) => {
-        if (!vscode.workspace.getConfiguration('butter.pet').get('terminalReactions', true)) { return; }
+        if (!this.cfg().get('pet.terminalReactions', true) || this.calmNow) { return; }
         const started = this.terminalStarts.get(e.execution);
-        const duration = started ? Date.now() - started : 0;
-        const r = terminalReaction(e.exitCode, duration);
-        if (r === 'pass') {
-          this.view.react('celebrate', pick(['Command passed ✓', 'Green! ✓', 'That worked!']));
-        } else if (r === 'fail') {
-          this.view.react('sad', `Exit code ${e.exitCode}. Let's look.`);
-        }
+        const r = terminalReaction(e.exitCode, started ? Date.now() - started : 0);
+        if (r === 'pass') { this.view.react('celebrate', pick(['Command passed ✓', 'Green! ✓', 'That worked!'])); }
+        else if (r === 'fail') { this.view.react('sad', `Exit code ${e.exitCode}. Let's look.`); }
       }),
     );
   }
 
+  // ─── Claude Code ──────────────────────────────────────────────────────────
+
+  private get port(): number {
+    const p = this.cfg().get<number>('claude.port', DEFAULT_PORT);
+    return Number.isInteger(p) && p > 1024 && p < 65536 ? p : DEFAULT_PORT;
+  }
+
+  private async startBridge(): Promise<void> {
+    this.bridge.stop();
+    if (!this.cfg().get<boolean>('claude.enabled', true)) { return; }
+    // Only listen when hooks point at us; otherwise there is nothing to hear.
+    if (!this.bridge.isInstalled(this.port)) { return; }
+    try {
+      await this.bridge.start(this.port);
+    } catch {
+      // Another VS Code window already listens on this port: that window's bear will react.
+    }
+  }
+
+  async connectClaude(): Promise<void> {
+    const ok = await vscode.window.showInformationMessage(
+      `Connect Claude Code to ${this.name}? This adds small hooks to ~/.claude/settings.json that tell the bear what Claude is doing (a backup is saved next to it). Your own hooks are kept.`,
+      { modal: true }, 'Connect',
+    );
+    if (ok !== 'Connect') { return; }
+    try {
+      const backup = this.bridge.install(this.port);
+      await this.startBridge();
+      this.view.react('celebrate', 'Connected! I\'ll keep an eye on Claude.');
+      vscode.window.showInformationMessage(`🐻 Claude Code connected.${backup ? ` Backup: ${backup}` : ''} New Claude sessions will show up on the bear.`);
+    } catch (e) {
+      const msg = e instanceof UnknownShapeError ? e.message : (e as Error).message;
+      vscode.window.showErrorMessage(`Couldn't connect Claude Code: ${msg}. Nothing was changed.`);
+    }
+  }
+
+  async disconnectClaude(): Promise<void> {
+    try {
+      this.bridge.uninstall();
+      this.bridge.stop();
+      vscode.window.showInformationMessage('🐻 Claude Code disconnected. Butter hooks removed; your other hooks are untouched.');
+    } catch (e) {
+      vscode.window.showErrorMessage(`Couldn't disconnect: ${(e as Error).message}. Nothing was changed.`);
+    }
+  }
+
+  private onClaude(u: ClaudeUpdate, _pid?: number): void {
+    const focused = vscode.window.state.focused;
+    if (!focused || isReturnFromAway(this.lastActive, Date.now())) { this.digest.record(u); }
+    if (this.needsTimer && u.state !== 'needs') { clearTimeout(this.needsTimer); this.needsTimer = undefined; }
+
+    switch (u.state) {
+      case 'done': {
+        const bear = this.companion.bearState;
+        bear.addXP(CLAUDE_TASK_XP);
+        bear.bumpToday('claudeTasks');
+        this.push();
+        this.view.claude('done', this.calmNow ? undefined : u.text);
+        break;
+      }
+      case 'needs':
+        this.view.claude('needs', u.text);
+        if (this.cfg().get<boolean>('claude.notify', true)) {
+          if (this.needsTimer) { clearTimeout(this.needsTimer); }
+          this.needsTimer = setTimeout(() => {
+            this.needsTimer = undefined;
+            if (vscode.window.state.focused) { return; }
+            void vscode.window.showWarningMessage(`🐻 ${u.text?.replace(' Click me!', '') ?? 'Claude needs you.'}`, 'Show me')
+              .then((a) => { if (a) { void this.jumpToClaude(); } });
+          }, NEEDS_NOTIFY_MS);
+        }
+        break;
+      default:
+        this.view.claude(u.state, u.text);
+    }
+  }
+
+  /** Brings the terminal running the Claude session that needs you to the front. */
+  private async jumpToClaude(): Promise<void> {
+    const pid = this.bridge.lastNeeds?.pid;
+    const terms = vscode.window.terminals;
+    let target: vscode.Terminal | undefined;
+    if (pid) {
+      const shell = await parentPid(pid);
+      for (const t of terms) {
+        const tp = await t.processId;
+        if (tp && (tp === shell || tp === pid)) { target = t; break; }
+      }
+    }
+    target = target || terms.find(t => /claude/i.test(t.name)) || vscode.window.activeTerminal;
+    if (target) { target.show(false); }
+    else { vscode.window.showInformationMessage('🐻 Claude is waiting in a terminal outside VS Code.'); }
+  }
+
+  // ─── Today ────────────────────────────────────────────────────────────────
+
+  todayLines(): string[] {
+    const t = this.companion.bearState.today;
+    const goal = Math.max(0, this.cfg().get<number>('pet.waterGoal', 8));
+    return [
+      `── Today ───────────────────────────`,
+      `Saves: ${t.saves}   Errors fixed: ${t.errorsFixed}   Typing: ${t.typingMinutes} min`,
+      `Focus sessions: ${t.focusSessions}   Claude tasks: ${t.claudeTasks}`,
+      `Water: ${t.water}${goal ? `/${goal}` : ''} glasses   Streak: 🔥 ${this.companion.bearState.streak} days`,
+    ];
+  }
+
   dispose(): void {
     this.companion.setListener(undefined);
+    this.bridge.stop();
     if (this.reminderTimer !== undefined) { clearInterval(this.reminderTimer); }
     if (this.focusTimer !== undefined) { clearInterval(this.focusTimer); }
+    if (this.needsTimer !== undefined) { clearTimeout(this.needsTimer); }
     this.disposables.forEach(d => d.dispose());
   }
 }

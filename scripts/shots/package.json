@@ -1,0 +1,3 @@
+{ "name": "butter-shots", "private": true, "type": "module",
+  "scripts": { "shots": "node generate.mjs" },
+  "dependencies": { "shiki": "^1.24.0", "puppeteer-core": "^23.0.0" } }

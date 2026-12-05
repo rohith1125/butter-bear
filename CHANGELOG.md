@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.2.0] — 2026-12-05
+
+### Added
+- **Two new themes**: **Butter One** (One Dark Pro's slate palette with golden keywords) and **Butter Bearded**
+  (Bearded Theme's deep navy and neon accents, warmed with honey). All tokens ≥ 4.7:1.
+- **The bear grows up**: starts as a ~20 px newborn cub and grows smoothly to a ~30 px adult with XP.
+  New settings `butter.pet.cubHeight` / `butter.pet.adultHeight` (replace `butter.pet.size`).
+- **Claude Code buddy**: `Butter: Connect Claude Code to the Bear` installs loopback-only hooks (backup first, your hooks
+  kept). The bear shows thinking / editing / running / finished / failed, jumps when Claude needs your OK, and clicking
+  it brings Claude's terminal to the front. Notification after 30 s if VS Code isn't focused. Away digest in the
+  welcome-back message. +10 XP per finished task.
+- **Play**: drag & drop the bear, rub to pet, cursor chase, up to two bear friends that greet each other.
+- **Health**: water log 💧 with daily goal, rotating stretch tips, `Butter: Stretch Now`, calm bear during focus.
+- **Today** stats in Bear Stats. Typing-speed sweat. Night and sleepy moods. Optional procedural sounds.
+- New hats (bow, flower, santa, cap, top hat) and the panda coat. `Ctrl+Alt+B` hides / shows the bear.
+- Store page with screenshots of every theme.
+
 ## [3.1.0] — 2026-12-05
 
 ### Added

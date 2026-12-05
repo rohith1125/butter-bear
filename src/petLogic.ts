@@ -58,10 +58,13 @@ export interface Hat {
 
 export const HATS: Hat[] = [
   { id: 'none', label: 'No hat', minStage: 0 },
+  { id: 'bow', label: 'Bow', minStage: 0 },
+  { id: 'flower', label: 'Flower', minStage: 0 },
   { id: 'beanie', label: 'Beanie', minStage: 0 },
+  { id: 'santa', label: 'Santa hat', minStage: 0 },
   { id: 'party', label: 'Party hat', minStage: 1 },
-  { id: 'bow', label: 'Bow', minStage: 1 },
-  { id: 'chef', label: 'Chef hat', minStage: 2 },
+  { id: 'cap', label: 'Cap', minStage: 1 },
+  { id: 'tophat', label: 'Top hat', minStage: 2 },
   { id: 'wizard', label: 'Wizard hat', minStage: 3 },
   { id: 'crown', label: 'Crown', minStage: 4 },
 ];
@@ -94,4 +97,98 @@ export function terminalReaction(exitCode: number | undefined, durationMs: numbe
   if (exitCode === undefined) { return 'none'; }
   if (exitCode !== 0) { return exitCode === 130 ? 'none' : 'fail'; } // 130 = Ctrl+C
   return durationMs >= LONG_COMMAND_MS ? 'pass' : 'none';
+}
+
+// ─── Growth ──────────────────────────────────────────────────────────────────
+
+/** XP at which the bear is fully grown (Legend Bear). */
+export const ADULT_XP = 3700;
+
+/** 0 = newborn cub, 1 = adult. Smooth within and across stages. */
+export function growthFraction(xp: number): number {
+  return Math.max(0, Math.min(1, xp / ADULT_XP));
+}
+
+export const HEIGHT_LIMITS = { min: 14, max: 64 };
+
+/**
+ * Bear height in css px for the current growth. User settings are clamped to sane limits,
+ * and the adult is never smaller than the cub.
+ */
+export function bearHeight(xp: number, cubHeight: number, adultHeight: number): number {
+  const lim = (v: number, d: number) => (Number.isFinite(v) ? Math.max(HEIGHT_LIMITS.min, Math.min(HEIGHT_LIMITS.max, v)) : d);
+  const cub = lim(cubHeight, 20);
+  const adult = Math.max(cub, lim(adultHeight, 30));
+  return Math.round(cub + (adult - cub) * growthFraction(xp));
+}
+
+// ─── Daily counters ("Today") ────────────────────────────────────────────────
+
+export interface Today {
+  day: string;
+  saves: number;
+  typingMinutes: number;
+  focusSessions: number;
+  errorsFixed: number;
+  claudeTasks: number;
+  water: number;
+}
+
+export function freshToday(day: string): Today {
+  return { day, saves: 0, typingMinutes: 0, focusSessions: 0, errorsFixed: 0, claudeTasks: 0, water: 0 };
+}
+
+/** Counters roll over at local midnight. */
+export function todayAsOf(t: Today | undefined, day: string): Today {
+  return t && t.day === day ? t : freshToday(day);
+}
+
+// ─── Typing speed ────────────────────────────────────────────────────────────
+
+/** Keeps edit timestamps from the last `windowMs` and reports edits per second. */
+export class TypingMeter {
+  private stamps: number[] = [];
+  constructor(private readonly windowMs = 2000) {}
+  hit(now: number): number {
+    this.stamps.push(now);
+    while (this.stamps.length && now - this.stamps[0] > this.windowMs) { this.stamps.shift(); }
+    return this.stamps.length / (this.windowMs / 1000);
+  }
+}
+
+/** Edits per second above which the bear starts to sweat. */
+export const FAST_TYPING = 7;
+
+// ─── Health ──────────────────────────────────────────────────────────────────
+
+export const STRETCH_TIPS = [
+  'Roll your shoulders back 5 times.',
+  'Look at something 20 feet away for 20 seconds.',
+  'Stand up and reach for the ceiling.',
+  'Tilt your head gently side to side.',
+  'Shake out your hands and wrists.',
+  'Take three slow, deep breaths.',
+  'Stand up and walk around for a minute.',
+];
+
+export function stretchTip(index: number): string {
+  const n = STRETCH_TIPS.length;
+  return STRETCH_TIPS[((index % n) + n) % n];
+}
+
+export function waterMessage(glasses: number, goal: number): string {
+  if (goal > 0 && glasses >= goal) { return `💧 ${glasses} glasses today. Goal reached, nice!`; }
+  return goal > 0 ? `💧 Sip some water? ${glasses}/${goal} glasses today.` : '💧 Sip some water?';
+}
+
+// ─── Friends ─────────────────────────────────────────────────────────────────
+
+const FRIEND_DEFAULTS = [
+  { name: 'Maple', coat: 'cocoa', hat: 'beanie' },
+  { name: 'Pip', coat: 'polar', hat: 'bow' },
+];
+
+export function friends(count: number, names: string[] = []): { name: string; coat: string; hat: string }[] {
+  const n = Math.max(0, Math.min(2, Math.floor(count || 0)));
+  return FRIEND_DEFAULTS.slice(0, n).map((f, i) => ({ ...f, name: (names[i] || '').trim().slice(0, 20) || f.name }));
 }

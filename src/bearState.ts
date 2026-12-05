@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { advanceStreak, dayKey } from './petLogic';
+import { advanceStreak, dayKey, Today, todayAsOf } from './petLogic';
 
 // ─── Growth Stages ────────────────────────────────────────────────────────────
 
@@ -74,6 +74,7 @@ export interface BearStateData {
   lastCodingDay: string;      // YYYY-MM-DD, '' if never
   totalPets: number;
   hat: string;                // pixel bear hat id
+  today?: Today;              // daily counters, reset at local midnight
 }
 
 export const DEFAULT_STATE: BearStateData = {
@@ -165,6 +166,20 @@ export class BearStateManager {
     return next.streak;
   }
 
+  get today(): Today {
+    const t = todayAsOf(this.data.today, dayKey(new Date()));
+    if (t !== this.data.today) { this.data.today = t; }
+    return t;
+  }
+
+  bumpToday(field: Exclude<keyof Today, 'day'>, by = 1): Today {
+    const t = { ...this.today };
+    t[field] += by;
+    this.data.today = t;
+    this.save();
+    return t;
+  }
+
   recordPet(): void {
     this.data.totalPets = this.totalPets + 1;
     this.save();
@@ -213,6 +228,7 @@ export class BearStateManager {
 
   recordSave(linesChanged: number): void {
     this.data.totalSaves++;
+    this.data.today = { ...this.today, saves: this.today.saves + 1 };
     this.data.totalLinesSaved += linesChanged;
     this.data.lastActiveTime = Date.now();
     // Restore a little hunger from the satisfaction of saving
@@ -222,6 +238,7 @@ export class BearStateManager {
 
   recordErrorFixed(): void {
     this.data.totalErrorsFixed++;
+    this.data.today = { ...this.today, errorsFixed: this.today.errorsFixed + 1 };
     this.save();
   }
 
