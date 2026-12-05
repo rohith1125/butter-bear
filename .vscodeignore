@@ -8,3 +8,5 @@ out/maps/**
 .gitignore
 tsconfig.json
 *.vsix
+out/test/**
+media/**/*.md

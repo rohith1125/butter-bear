@@ -155,7 +155,7 @@
 
     "editorWhitespace.foreground": "#2a261828",
 
-    "editorCodeLens.foreground": "#504840",
+    "editorCodeLens.foreground": "#8d7f71",
 
     "editorError.foreground": "#9a4040",
     "editorError.background": "#9a404012",
@@ -168,7 +168,7 @@
     "editorGutter.addedBackground": "#5a8840",
     "editorGutter.deletedBackground": "#9a4040",
     "editorGutter.modifiedBackground": "#9a7c1e",
-    "editorGutter.foldingControlForeground": "#504840",
+    "editorGutter.foldingControlForeground": "#8d7f71",
 
     "editorOverviewRuler.border": "#0a0806",
     "editorOverviewRuler.errorForeground": "#9a4040",
@@ -327,7 +327,7 @@
     "keyword": "#906028",
     "modifier": "#906028",
     "comment": {
-      "foreground": "#504840",
+      "foreground": "#8d7f71",
       "fontStyle": "italic"
     },
     "decorator": "#906030",
@@ -338,7 +338,7 @@
     {
       "name": "Comments",
       "scope": ["comment", "punctuation.definition.comment"],
-      "settings": { "foreground": "#504840", "fontStyle": "italic" }
+      "settings": { "foreground": "#8d7f71", "fontStyle": "italic" }
     },
     {
       "name": "Strings",

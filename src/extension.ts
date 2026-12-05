@@ -2,9 +2,12 @@ import * as vscode from 'vscode';
 import { Companion } from './companion';
 import { StatusBarManager } from './statusBar';
 import { GROWTH_STAGES } from './bearState';
+import { PetViewProvider } from './petView';
+import { PetController } from './petController';
 
 let companion: Companion | undefined;
 let statusBar: StatusBarManager | undefined;
+let pet: PetController | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
   const config = vscode.workspace.getConfiguration('butter');
@@ -14,7 +17,26 @@ export function activate(context: vscode.ExtensionContext): void {
     companion = new Companion(context, statusBar);
     companion.start();
     context.subscriptions.push(companion);
+
+    const view = new PetViewProvider(context.extensionUri);
+    pet = new PetController(companion, view);
+    context.subscriptions.push(
+      view,
+      vscode.window.registerWebviewViewProvider(PetViewProvider.viewId, view, {
+        webviewOptions: { retainContextWhenHidden: false },
+      }),
+      pet,
+    );
+    pet.start();
   }
+
+  const needsBear = (fn: (p: PetController) => unknown) => () => {
+    if (!pet) {
+      vscode.window.showInformationMessage('Enable Butter Bear in settings first (butter.companion.enabled).');
+      return;
+    }
+    return fn(pet);
+  };
 
   context.subscriptions.push(
 
@@ -73,6 +95,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
       if (result.success) {
         companion.transitionTo('celebrating');
+        pet?.onFed(result.message);
         vscode.window.showInformationMessage(
           `${result.reaction} ${result.message}  🍯 ${bear.honey} honey remaining`
         );
@@ -168,6 +191,13 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
 
+    // ─── Pixel bear ─────────────────────────────────────────────────────────
+    vscode.commands.registerCommand('butter.showBear', () =>
+      vscode.commands.executeCommand(`${PetViewProvider.viewId}.focus`)),
+    vscode.commands.registerCommand('butter.toggleFocus', needsBear(p => p.toggleFocus())),
+    vscode.commands.registerCommand('butter.chooseHat', needsBear(p => p.chooseHat())),
+    vscode.commands.registerCommand('butter.renameBear', needsBear(p => p.rename())),
+
     // ─── Companion Mood (legacy) ─────────────────────────────────────────────
     vscode.commands.registerCommand('butter.companionMood', () => {
       vscode.commands.executeCommand('butter.bearStats');
@@ -183,4 +213,5 @@ function makeBar(value: number, max: number, width: number): string {
 export function deactivate(): void {
   companion = undefined;
   statusBar = undefined;
+  pet = undefined;
 }

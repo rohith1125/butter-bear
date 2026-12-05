@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { advanceStreak, dayKey } from './petLogic';
 
 // ─── Growth Stages ────────────────────────────────────────────────────────────
 
@@ -68,6 +69,11 @@ export interface BearStateData {
   hunger: number;             // 0–100, 100 = full, drains over time
   sessionKeystrokes: number;
   prestigeLevel: number;
+  streak: number;             // consecutive days with coding activity
+  bestStreak: number;
+  lastCodingDay: string;      // YYYY-MM-DD, '' if never
+  totalPets: number;
+  hat: string;                // pixel bear hat id
 }
 
 export const DEFAULT_STATE: BearStateData = {
@@ -82,6 +88,11 @@ export const DEFAULT_STATE: BearStateData = {
   hunger: 80,
   sessionKeystrokes: 0,
   prestigeLevel: 0,
+  streak: 0,
+  bestStreak: 0,
+  lastCodingDay: '',
+  totalPets: 0,
+  hat: 'none',
 };
 
 const STATE_KEY = 'butter.bearState';
@@ -133,6 +144,35 @@ export class BearStateManager {
 
   get isStarving(): boolean {
     return this.data.hunger < 10;
+  }
+
+  get streak(): number { return this.data.streak || 0; }
+  get bestStreak(): number { return this.data.bestStreak || 0; }
+  get totalPets(): number { return this.data.totalPets || 0; }
+  get hat(): string { return this.data.hat || 'none'; }
+
+  /** Count today toward the coding streak. Returns the new streak when it changed. */
+  touchStreak(now = new Date()): number | undefined {
+    const next = advanceStreak(
+      { streak: this.streak, best: this.bestStreak, lastDay: this.data.lastCodingDay || '' },
+      dayKey(now),
+    );
+    if (!next.changed) { return undefined; }
+    this.data.streak = next.streak;
+    this.data.bestStreak = next.best;
+    this.data.lastCodingDay = next.lastDay;
+    this.save();
+    return next.streak;
+  }
+
+  recordPet(): void {
+    this.data.totalPets = this.totalPets + 1;
+    this.save();
+  }
+
+  setHat(id: string): void {
+    this.data.hat = id;
+    this.save();
   }
 
   get prestigeLevel(): number { return this.data.prestigeLevel || 0; }

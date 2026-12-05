@@ -82,6 +82,14 @@ const MESSAGES: Record<ActivityState, string[][]> = {
   ],
 };
 
+/** Lets the pixel bear (or anything else) follow what the companion sees. */
+export interface CompanionListener {
+  onType(): void;
+  onSave(errorCount: number): void;
+  onActivity(state: ActivityState, message: string): void;
+  onStateChanged(): void;
+}
+
 const THINKING_DELAY_MS = 12_000;
 const HUNGER_CHECK_INTERVAL_MS = 60_000;
 
@@ -94,12 +102,19 @@ export class Companion implements vscode.Disposable {
   private statusBar: StatusBarManager;
   public bearState: BearStateManager;
   private previousErrorCount = 0;
+  private listener: CompanionListener | undefined;
 
   constructor(context: vscode.ExtensionContext, statusBar: StatusBarManager) {
     this.context = context;
     this.statusBar = statusBar;
     this.bearState = new BearStateManager(context);
   }
+
+  setListener(listener: CompanionListener | undefined): void {
+    this.listener = listener;
+  }
+
+  get activity(): ActivityState { return this.activityState; }
 
   start(): void {
     this.checkMorningGreeting();
@@ -108,6 +123,9 @@ export class Companion implements vscode.Disposable {
     this.disposables.push(
       vscode.workspace.onDidChangeTextDocument((e) => {
         if (e.contentChanges.length === 0) { return; }
+        // Only real editors count; output channels and settings JSON churn are not typing.
+        if (e.document.uri.scheme === 'output') { return; }
+        this.listener?.onType();
         e.contentChanges.forEach(() => this.bearState.recordKeystroke());
 
         const chars = e.contentChanges.reduce((s, c) => s + c.text.length, 0);
@@ -143,6 +161,7 @@ export class Companion implements vscode.Disposable {
         }
 
         this.previousErrorCount = errorCount;
+        this.listener?.onSave(errorCount);
         this.bearState.recordSave(0);
         this.bearState.addHoney(1);
 
@@ -162,6 +181,7 @@ export class Companion implements vscode.Disposable {
         }
 
         this.statusBar.refresh(this.bearState);
+        this.listener?.onStateChanged();
       }),
 
       vscode.languages.onDidChangeDiagnostics(() => {
@@ -178,6 +198,7 @@ export class Companion implements vscode.Disposable {
   private startHungerLoop(): void {
     this.hungerTimer = setInterval(() => {
       this.statusBar.refresh(this.bearState);
+      this.listener?.onStateChanged();
       if (this.bearState.isStarving && this.activityState !== 'levelup') {
         this.transitionTo('starving');
       } else if (this.bearState.isHungry && this.activityState === 'idle') {
@@ -255,6 +276,7 @@ export class Companion implements vscode.Disposable {
     this.activityState = next;
     const msg = this.messageForState(next);
     this.statusBar.updateActivity(next, msg, this.bearState);
+    this.listener?.onActivity(next, msg);
   }
 
   private messageForState(state: ActivityState): string {

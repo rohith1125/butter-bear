@@ -221,7 +221,7 @@
 
     "editorWhitespace.foreground": "#262c3430",
 
-    "editorCodeLens.foreground": "#3a4248",
+    "editorCodeLens.foreground": "#778692",
 
     "editorError.foreground": "#f85149",
     "editorError.background": "#f8514915",
@@ -239,7 +239,7 @@
     "editorGutter.deletedBackground": "#f85149",
     "editorGutter.modifiedBackground": "#e8a838",
     "editorGutter.commentRangeForeground": "#30363d",
-    "editorGutter.foldingControlForeground": "#3a4248",
+    "editorGutter.foldingControlForeground": "#778692",
 
     "editorOverviewRuler.border": "#0d0b07",
     "editorOverviewRuler.errorForeground": "#f85149",
@@ -564,7 +564,7 @@
     "keyword.control": "#e8a838",
     "modifier": "#e8a838",
     "comment": {
-      "foreground": "#3a4248",
+      "foreground": "#778692",
       "fontStyle": "italic"
     },
     "decorator": "#c88028",
@@ -590,7 +590,7 @@
         "punctuation.definition.comment"
       ],
       "settings": {
-        "foreground": "#3a4248",
+        "foreground": "#778692",
         "fontStyle": "italic"
       }
     },
