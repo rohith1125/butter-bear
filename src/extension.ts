@@ -35,6 +35,8 @@ export function activate(context: vscode.ExtensionContext): void {
       void context.globalState.update('butter.bearRevealed', true);
       setTimeout(() => {
         void vscode.commands.executeCommand(`${PetViewProvider.viewId}.focus`).then(undefined, () => undefined);
+        void vscode.commands.executeCommand('workbench.action.openWalkthrough', 'butterdev.butter-bear#butter.welcome', false)
+          .then(undefined, () => undefined);
       }, 1500);
     }
   }
@@ -211,6 +213,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('butter.renameBear', needsBear(p => p.rename())),
     vscode.commands.registerCommand('butter.logWater', needsBear(p => p.logWater())),
     vscode.commands.registerCommand('butter.stretchNow', needsBear(p => p.stretchNow())),
+    vscode.commands.registerCommand('butter.answerReminder', needsBear(p => p.answerReminder())),
+    vscode.commands.registerCommand('butter.snoozeReminders', needsBear(p => p.snoozeReminders())),
+    vscode.commands.registerCommand('butter.jumpToClaude', needsBear(p => p.jumpToClaude())),
     vscode.commands.registerCommand('butter.connectClaude', needsBear(p => p.connectClaude())),
     vscode.commands.registerCommand('butter.disconnectClaude', needsBear(p => p.disconnectClaude())),
     vscode.commands.registerCommand('butter.togglePet', async () => {

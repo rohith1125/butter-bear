@@ -4,7 +4,8 @@ import { GROWTH_STAGES } from './bearState';
 import { PetSnapshot, PetViewProvider } from './petView';
 import {
   bearHeight, effectiveHat, FAST_TYPING, formatClock, formatDuration, friends, growthFraction, HATS,
-  isHatUnlocked, isReturnFromAway, stretchTip, terminalReaction, TypingMeter, waterMessage,
+  HEALTH_DAILY_CAP, HEALTH_REWARD, isHatUnlocked, isReturnFromAway, ReminderStyle, reminderChannel, SNOOZE_MINUTES, stretchTip,
+  terminalReaction, TypingMeter, waterMessage,
 } from './petLogic';
 import { ClaudeBridge, parentPid } from './claudeBridge';
 import { AwayDigest, ClaudeUpdate, DEFAULT_PORT, UnknownShapeError } from './claudeHooks';
@@ -36,6 +37,10 @@ export class PetController implements CompanionListener, vscode.Disposable {
   private focusTotalMs = 0;
   private focusTimer: ReturnType<typeof setInterval> | undefined;
   private focusItem: vscode.StatusBarItem;
+  private nudgeItem: vscode.StatusBarItem;
+  private claudeItem: vscode.StatusBarItem;
+  private pendingReminder: 'water' | 'stretch' | undefined;
+  private snoozedUntil = 0;
 
   private terminalStarts = new WeakMap<object, number>();
 
@@ -50,7 +55,11 @@ export class PetController implements CompanionListener, vscode.Disposable {
   ) {
     this.focusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 99);
     this.focusItem.command = 'butter.toggleFocus';
-    this.disposables.push(this.focusItem);
+    this.nudgeItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 98);
+    this.nudgeItem.command = 'butter.answerReminder';
+    this.claudeItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 97);
+    this.claudeItem.command = 'butter.jumpToClaude';
+    this.disposables.push(this.focusItem, this.nudgeItem, this.claudeItem);
     this.bridge = new ClaudeBridge((u, pid) => this.onClaude(u, pid));
   }
 
@@ -60,6 +69,7 @@ export class PetController implements CompanionListener, vscode.Disposable {
 
     this.disposables.push(
       this.view.onPetted(() => {
+        if (this.pendingReminder === 'stretch') { this.resolveReminder('done'); }
         this.companion.bearState.recordPet();
         this.companion.bearState.addXP(1);
         this.push();
@@ -210,7 +220,10 @@ export class PetController implements CompanionListener, vscode.Disposable {
   // ─── Water & stretching ───────────────────────────────────────────────────
 
   logWater(): void {
-    const t = this.companion.bearState.bumpToday('water');
+    if (this.pendingReminder === 'water') { this.clearReminder(); }
+    const bear = this.companion.bearState;
+    if (bear.today.water < HEALTH_DAILY_CAP) { bear.addHoney(HEALTH_REWARD.honey); bear.addXP(HEALTH_REWARD.xp); }
+    const t = bear.bumpToday('water');
     const goal = Math.max(0, this.cfg().get<number>('pet.waterGoal', 8));
     this.push();
     const reached = goal > 0 && t.water === goal;
@@ -221,6 +234,58 @@ export class PetController implements CompanionListener, vscode.Disposable {
     this.stretchIndex++;
     this.view.react('stretch', `Stretch with ${this.name}! ${stretchTip(this.stretchIndex)}`);
     this.activeMsSinceReminder = 0;
+    this.creditStretch();
+  }
+
+  private creditStretch(): void {
+    if (this.pendingReminder === 'stretch') { this.clearReminder(); }
+    const bear = this.companion.bearState;
+    if (bear.today.stretches < HEALTH_DAILY_CAP) { bear.addHoney(HEALTH_REWARD.honey); bear.addXP(HEALTH_REWARD.xp); }
+    bear.bumpToday('stretches');
+    this.push();
+  }
+
+  /** Done / Snooze / Skip for the reminder that's waiting (status bar item or command). */
+  async answerReminder(): Promise<void> {
+    const kind = this.pendingReminder;
+    if (!kind) { this.stretchNow(); return; }
+    const done = kind === 'water' ? '💧 I drank water' : '🙆 I stretched';
+    const pick = await vscode.window.showQuickPick(
+      [done, `⏰ Snooze ${SNOOZE_MINUTES} min`, '⏭ Skip this one'],
+      { title: kind === 'water' ? 'Water break' : `Stretch break: ${stretchTip(this.stretchIndex)}`, placeHolder: `+${HEALTH_REWARD.xp} XP and +${HEALTH_REWARD.honey} 🍯 for taking it` },
+    );
+    if (pick) { this.resolveReminder(pick === done ? 'done' : pick.startsWith('⏰') ? 'snooze' : 'skip'); }
+  }
+
+  private resolveReminder(answer: 'done' | 'snooze' | 'skip'): void {
+    const kind = this.pendingReminder;
+    if (!kind) { return; }
+    if (answer === 'done') {
+      if (kind === 'water') { this.logWater(); }
+      else { this.creditStretch(); this.view.react('celebrate', `Nice stretch! +${HEALTH_REWARD.xp} XP`); }
+      return;
+    }
+    this.clearReminder();
+    if (answer === 'snooze') {
+      const minutes = this.cfg().get<number>('pet.reminderMinutes', 60);
+      this.activeMsSinceReminder = Math.max(0, (minutes - SNOOZE_MINUTES) * 60_000);
+      this.reminderFlip = !this.reminderFlip;   // same reminder comes back next time
+      this.view.say(`Okay, I'll ask again in ${SNOOZE_MINUTES} min.`);
+    } else {
+      this.companion.bearState.bumpToday('breaksSkipped');
+      this.view.say('Skipped. Next one in a while.');
+    }
+  }
+
+  private clearReminder(): void {
+    this.pendingReminder = undefined;
+    this.nudgeItem.hide();
+  }
+
+  snoozeReminders(): void {
+    this.snoozedUntil = Date.now() + 60 * 60_000;
+    this.clearReminder();
+    vscode.window.showInformationMessage('🐻 Water and stretch reminders paused for 1 hour.');
   }
 
   // ─── Focus sessions ───────────────────────────────────────────────────────
@@ -292,17 +357,35 @@ export class PetController implements CompanionListener, vscode.Disposable {
   private checkReminder(): void {
     const minutes = this.cfg().get<number>('pet.reminderMinutes', 60);
     if (!minutes || minutes <= 0 || this.focusPhase !== 'off') { return; }
+    if (Date.now() < this.snoozedUntil) { return; }
+    if (!vscode.window.state.focused) { return; }               // one window reminds, not all of them
     if (this.activeMsSinceReminder < minutes * 60_000) { return; }
     if (Date.now() - this.lastActive > ACTIVE_WINDOW_MS) { return; }
     this.activeMsSinceReminder = 0;
     this.reminderFlip = !this.reminderFlip;
-    if (this.reminderFlip) {
-      const goal = Math.max(0, this.cfg().get<number>('pet.waterGoal', 8));
-      this.view.react('drink', `${waterMessage(this.companion.bearState.today.water, goal)} Tap 💧 when you do.`);
-    } else {
-      this.stretchIndex++;
-      this.view.react('stretch', `Stretch break! ${stretchTip(this.stretchIndex)}`);
+    const kind = this.reminderFlip ? 'water' : 'stretch';
+    if (kind === 'stretch') { this.stretchIndex++; }
+    this.pendingReminder = kind;
+
+    const goal = Math.max(0, this.cfg().get<number>('pet.waterGoal', 8));
+    const text = kind === 'water'
+      ? waterMessage(this.companion.bearState.today.water, goal)
+      : `Stretch break! ${stretchTip(this.stretchIndex)}`;
+
+    this.nudgeItem.text = kind === 'water' ? '$(bell-dot) 💧 Water?' : '$(bell-dot) 🙆 Stretch?';
+    this.nudgeItem.tooltip = `${text}\nClick: done / snooze / skip`;
+    this.nudgeItem.show();
+
+    const style = this.cfg().get<ReminderStyle>('pet.reminderStyle', 'auto');
+    if (reminderChannel(style, this.view.visible) === 'bubble') {
+      this.view.react(kind === 'water' ? 'drink' : 'stretch', `${text} ${kind === 'water' ? 'Tap 💧 when you do.' : 'Click me when done!'}`);
+      return;
     }
+    const done = kind === 'water' ? 'Drank 💧' : 'Stretched 🙆';
+    void vscode.window.showInformationMessage(`🐻 ${text}`, done, `Snooze ${SNOOZE_MINUTES}m`, 'Skip').then((a) => {
+      if (!a) { return; }                                         // dismissed: status bar nudge stays
+      this.resolveReminder(a === done ? 'done' : a.startsWith('Snooze') ? 'snooze' : 'skip');
+    });
   }
 
   // ─── Terminal ─────────────────────────────────────────────────────────────
@@ -371,7 +454,32 @@ export class PetController implements CompanionListener, vscode.Disposable {
     }
   }
 
+  private showClaudeStatus(u: ClaudeUpdate): void {
+    if (!this.cfg().get<boolean>('claude.statusBar', true)) { this.claudeItem.hide(); return; }
+    const it = this.claudeItem;
+    it.backgroundColor = undefined;
+    switch (u.state) {
+      case 'needs':
+        it.text = `$(bell-dot) Claude needs you`;
+        it.tooltip = `${u.project}: click to open Claude's terminal`;
+        it.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+        it.show(); break;
+      case 'thinking': case 'editing': case 'running':
+        it.text = `$(loading~spin) Claude ${u.state}`;
+        it.tooltip = `${u.project}: ${u.text ?? 'working'}`;
+        it.show(); break;
+      case 'error':
+        it.text = `$(error) Claude stopped`;
+        it.tooltip = u.text ?? '';
+        it.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+        it.show();
+        setTimeout(() => it.hide(), 60_000); break;
+      default: it.hide();
+    }
+  }
+
   private onClaude(u: ClaudeUpdate, _pid?: number): void {
+    this.showClaudeStatus(u);
     const focused = vscode.window.state.focused;
     if (!focused || isReturnFromAway(this.lastActive, Date.now())) { this.digest.record(u); }
     if (this.needsTimer && u.state !== 'needs') { clearTimeout(this.needsTimer); this.needsTimer = undefined; }
@@ -403,7 +511,7 @@ export class PetController implements CompanionListener, vscode.Disposable {
   }
 
   /** Brings the terminal running the Claude session that needs you to the front. */
-  private async jumpToClaude(): Promise<void> {
+  async jumpToClaude(): Promise<void> {
     const pid = this.bridge.lastNeeds?.pid;
     const terms = vscode.window.terminals;
     let target: vscode.Terminal | undefined;
@@ -428,7 +536,8 @@ export class PetController implements CompanionListener, vscode.Disposable {
       `── Today ───────────────────────────`,
       `Saves: ${t.saves}   Errors fixed: ${t.errorsFixed}   Typing: ${t.typingMinutes} min`,
       `Focus sessions: ${t.focusSessions}   Claude tasks: ${t.claudeTasks}`,
-      `Water: ${t.water}${goal ? `/${goal}` : ''} glasses   Streak: 🔥 ${this.companion.bearState.streak} days`,
+      `Water: ${t.water}${goal ? `/${goal}` : ''} glasses   Stretches: ${t.stretches}   Breaks skipped: ${t.breaksSkipped}`,
+      `Streak: 🔥 ${this.companion.bearState.streak} days`,
     ];
   }
 

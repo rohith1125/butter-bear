@@ -123,3 +123,22 @@ test('friends: 0..2 with custom names', () => {
   assert.equal(friends(1, ['  Honey  '])[0].name, 'Honey');
   assert.equal(friends(2, [''])[0].name, 'Maple');
 });
+
+import { reminderChannel } from '../petLogic';
+
+test('reminders never vanish when the bear is hidden', () => {
+  assert.equal(reminderChannel('auto', true), 'bubble');
+  assert.equal(reminderChannel('auto', false), 'notification');
+  assert.equal(reminderChannel('bubble', false), 'bubble');
+  assert.equal(reminderChannel('notification', true), 'notification');
+});
+
+test('old saved Today data gains new counters without NaN', () => {
+  const old = { day: '2026-12-06', saves: 3, typingMinutes: 1, focusSessions: 0, errorsFixed: 0, claudeTasks: 0, water: 2 } as any;
+  const t = todayAsOf(old, '2026-12-06');
+  assert.equal(t.saves, 3);
+  assert.equal(t.stretches, 0);
+  assert.equal(t.breaksSkipped, 0);
+  const fresh = freshToday('2026-12-06');
+  assert.equal(todayAsOf(fresh, '2026-12-06'), fresh);
+});
