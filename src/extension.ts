@@ -28,6 +28,15 @@ export function activate(context: vscode.ExtensionContext): void {
       pet,
     );
     pet.start();
+
+    // First run: the view starts collapsed at the bottom of the Explorer, easy to miss. Show it once.
+    if (vscode.workspace.getConfiguration('butter.pet').get<boolean>('enabled', true)
+        && !context.globalState.get<boolean>('butter.bearRevealed')) {
+      void context.globalState.update('butter.bearRevealed', true);
+      setTimeout(() => {
+        void vscode.commands.executeCommand(`${PetViewProvider.viewId}.focus`).then(undefined, () => undefined);
+      }, 1500);
+    }
   }
 
   const needsBear = (fn: (p: PetController) => unknown) => () => {

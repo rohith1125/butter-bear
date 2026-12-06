@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.2.1] — 2026-12-06
+
+### Fixed
+- The pixel bear is revealed once on first run: the view started collapsed at the bottom of the Explorer and was easy to miss.
+- Smaller extension icon (256 px) so the VS Code Marketplace accepts the upload.
+
 ## [3.2.0] — 2026-12-05
 
 ### Added
