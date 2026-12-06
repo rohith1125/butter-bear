@@ -104,6 +104,7 @@ export class BearStateManager {
 
   constructor(context: vscode.ExtensionContext) {
     this.context = context;
+    context.globalState.setKeysForSync([STATE_KEY]);   // bear follows you across machines (Settings Sync)
     const saved = context.globalState.get<BearStateData>(STATE_KEY);
     this.data = saved ? { ...DEFAULT_STATE, ...saved } : { ...DEFAULT_STATE };
     this.applyHungerDecay();

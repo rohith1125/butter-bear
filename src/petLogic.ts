@@ -132,15 +132,20 @@ export interface Today {
   errorsFixed: number;
   claudeTasks: number;
   water: number;
+  stretches: number;
+  breaksSkipped: number;
 }
 
 export function freshToday(day: string): Today {
-  return { day, saves: 0, typingMinutes: 0, focusSessions: 0, errorsFixed: 0, claudeTasks: 0, water: 0 };
+  return { day, saves: 0, typingMinutes: 0, focusSessions: 0, errorsFixed: 0, claudeTasks: 0, water: 0, stretches: 0, breaksSkipped: 0 };
 }
 
 /** Counters roll over at local midnight. */
 export function todayAsOf(t: Today | undefined, day: string): Today {
-  return t && t.day === day ? t : freshToday(day);
+  if (!t || t.day !== day) { return freshToday(day); }
+  // Older saves lack newer counters: fill them in so `+1` never gives NaN.
+  return Object.keys(freshToday(day)).every(k => typeof (t as unknown as Record<string, unknown>)[k] === (k === 'day' ? 'string' : 'number'))
+    ? t : { ...freshToday(day), ...t };
 }
 
 // ─── Typing speed ────────────────────────────────────────────────────────────
@@ -191,4 +196,23 @@ const FRIEND_DEFAULTS = [
 export function friends(count: number, names: string[] = []): { name: string; coat: string; hat: string }[] {
   const n = Math.max(0, Math.min(2, Math.floor(count || 0)));
   return FRIEND_DEFAULTS.slice(0, n).map((f, i) => ({ ...f, name: (names[i] || '').trim().slice(0, 20) || f.name }));
+}
+
+// ─── Health reminders ────────────────────────────────────────────────────────
+
+/** Small reward for actually taking a break: self-care feeds the bear (Finch-style loop). */
+export const HEALTH_REWARD = { xp: 5, honey: 1 } as const;
+export const SNOOZE_MINUTES = 15;
+/** Rewards stop after this many per day so the 💧 button can't be farmed. */
+export const HEALTH_DAILY_CAP = 12;
+
+export type ReminderStyle = 'auto' | 'bubble' | 'notification';
+
+/**
+ * Where a due reminder should appear. `auto` uses the bear's bubble when the bear is on screen
+ * and a notification otherwise, so a collapsed or hidden bear never swallows a reminder.
+ */
+export function reminderChannel(style: ReminderStyle, bearVisible: boolean): 'bubble' | 'notification' {
+  if (style === 'bubble' || style === 'notification') { return style; }
+  return bearVisible ? 'bubble' : 'notification';
 }

@@ -46,6 +46,8 @@ Switch themes anytime: `Ctrl+Shift+P` → **Switch Butter Theme**
 
 ## The Pixel Bear 🐻
 
+New here? **Help → Welcome → Meet Butter Bear** walks you through everything in a minute.
+
 A tiny pixel-art bear lives in the **Explorer sidebar** (drag the *Butter Bear* view into the bottom panel if you prefer). It's drawn in code, pixel by pixel, so it stays crisp at any zoom.
 
 ![Bear moods: cub to adult, sleeping, celebrating, Claude needs you, eating, friends](docs/img/bear-moods.png)
@@ -75,9 +77,14 @@ Your bear starts as a **~20 px newborn cub** (big head, tiny body) and grows smo
 ### It looks after you
 
 - **Focus sessions** ⏱ (25 + 5 min, status-bar countdown, +30 XP). The bear stays calm and quiet while you focus.
-- **Water** 💧: tap the button each glass; daily goal on the HUD (`butter.pet.waterGoal`).
-- **Stretch breaks** with rotating tips, after each hour of *active* coding (`butter.pet.reminderMinutes`).
-- **Today** stats in *Bear Stats*: saves, errors fixed, typing minutes, focus sessions, Claude tasks, water.
+- **Water & stretch breaks** after each hour of *active* coding (`butter.pet.reminderMinutes`), with rotating stretch tips.
+  - A **status bar nudge** (`💧 Water?` / `🙆 Stretch?`) stays until you answer: **done**, **snooze 15 min** or **skip**.
+  - If the bear is off screen, the reminder comes as a notification instead, so it's never lost (`butter.pet.reminderStyle`).
+  - **Taking a break feeds your bear**: +5 XP and 🍯 each time.
+  - Only the window you're using reminds you, never every open window. **Pause reminders for 1 hour** anytime.
+- **Water log** 💧: tap the button each glass; daily goal on the HUD (`butter.pet.waterGoal`).
+- **Today** stats in *Bear Stats*: saves, errors fixed, typing minutes, focus sessions, Claude tasks, water, stretches, breaks skipped.
+- Your bear's progress **follows you across machines** with Settings Sync.
 
 ### Claude Code buddy 🤖
 
@@ -91,7 +98,7 @@ Run **Butter: Connect Claude Code to the Bear** once. The bear then shows what C
 | **Needs your OK** | Jumps and waves. **Click the bear** to jump to Claude's terminal |
 | Failed (rate limit, overload…) | Worried, tells you why |
 
-If VS Code isn't focused for 30 s while Claude waits, you get a notification.
+The **status bar** shows Claude too: a spinner while it works, **amber "Claude needs you"** when it's waiting (click to jump to its terminal). If VS Code isn't focused for 30 s while Claude waits, you also get a notification.
 
 How it works, safely:
 - Adds small hooks to `~/.claude/settings.json` that send hook events to `127.0.0.1` only. A backup (`settings.json.butter-backup`) is written first, your own hooks are kept, and a file it can't understand is never touched.
@@ -148,6 +155,9 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
 | `Butter: Start / Stop Focus Session` | 25-min focus + 5-min break |
 | `Butter: I Drank Water 💧` | Log a glass of water |
 | `Butter: Stretch Now` | Stretch with the bear |
+| `Butter: Answer Break Reminder` | Done / snooze / skip the waiting reminder |
+| `Butter: Pause Break Reminders for 1 Hour` | Quiet time |
+| `Butter: Go to Claude Code Terminal` | Jump to the session that needs you |
 | `Butter: Choose Bear Hat` | Dress up (hats unlock by stage) |
 | `Butter: Rename Bear` | Give your bear a name |
 | `Butter: Connect Claude Code to the Bear` | Bear reacts to Claude Code |
@@ -173,6 +183,7 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
   "butter.pet.sounds": false,
   "butter.pet.waterGoal": 8,           // glasses a day, 0 = hide
   "butter.pet.reminderMinutes": 60,    // 0 = off
+  "butter.pet.reminderStyle": "auto",  // auto | bubble | notification
   "butter.pet.terminalReactions": true,
 
   "butter.focus.minutes": 25,
@@ -181,7 +192,8 @@ Five stages — then **prestige**. Reset to Cub, keep the stars. Repeat.
 
   "butter.claude.enabled": true,
   "butter.claude.port": 47824,
-  "butter.claude.notify": true
+  "butter.claude.notify": true,
+  "butter.claude.statusBar": true
 }
 ```
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.3.0] — 2026-12-06
+
+Improvements based on what users of pet, break-reminder and Claude Code companion tools ask for most.
+
+### Added
+- **Breaks you can't miss, and can answer**: a status bar nudge (`💧 Water?` / `🙆 Stretch?`) stays until you pick
+  done, snooze 15 min, or skip. If the bear is off screen, the reminder comes as a notification instead of disappearing
+  (`butter.pet.reminderStyle`: auto / bubble / notification).
+- **Self-care feeds the bear**: drinking water or stretching gives +5 XP and +1 🍯 (up to 12 a day each).
+  Petting the bear during a stretch reminder counts as done.
+- **Pause Break Reminders for 1 Hour** command. Today stats now count stretches and skipped breaks.
+- **Claude Code in the status bar**: spinner while working, amber "Claude needs you" (click to jump to its terminal),
+  red on failure (`butter.claude.statusBar`). New **Go to Claude Code Terminal** command.
+- **Welcome walkthrough** ("Meet Butter Bear") opens once for new users.
+- Bear progress syncs across machines with Settings Sync.
+
+### Fixed
+- With several windows open, every window used to remind you; now only the focused one does.
+
 ## [3.2.1] — 2026-12-06
 
 ### Fixed

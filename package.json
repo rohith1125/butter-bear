@@ -2,7 +2,7 @@
   "name": "butter-bear",
   "displayName": "Butter Bear",
   "description": "12 warm golden themes (incl. One Dark Pro and Bearded-style variants) + a pixel bear cub in your sidebar that grows up, plays, keeps you healthy and watches Claude Code for you.",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "publisher": "butterdev",
   "license": "MIT",
   "icon": "butter.png",
@@ -200,6 +200,21 @@
         "command": "butter.togglePet",
         "title": "Hide / Show Pixel Bear",
         "category": "Butter"
+      },
+      {
+        "command": "butter.answerReminder",
+        "title": "Answer Break Reminder (Done / Snooze / Skip)",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.snoozeReminders",
+        "title": "Pause Break Reminders for 1 Hour",
+        "category": "Butter"
+      },
+      {
+        "command": "butter.jumpToClaude",
+        "title": "Go to Claude Code Terminal",
+        "category": "Butter"
       }
     ],
     "configuration": {
@@ -336,6 +351,26 @@
           "type": "boolean",
           "default": true,
           "description": "Show a notification when Claude has been waiting for you for 30 s and VS Code is not focused."
+        },
+        "butter.pet.reminderStyle": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "bubble",
+            "notification"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "Bear bubble when the bear is on screen, a notification when it is not",
+            "Only the bear's speech bubble",
+            "Always a notification with Done / Snooze / Skip"
+          ],
+          "description": "How water and stretch reminders appear. A status bar nudge is always shown until you answer it."
+        },
+        "butter.claude.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Claude Code activity in the status bar (amber when Claude needs you; click to jump to its terminal)."
         }
       }
     },
@@ -355,6 +390,76 @@
         "command": "butter.togglePet",
         "key": "ctrl+alt+b",
         "mac": "ctrl+alt+b"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "butter.welcome",
+        "title": "Meet Butter Bear",
+        "description": "Your pixel bear cub, warm themes, healthy breaks and a Claude Code buddy.",
+        "steps": [
+          {
+            "id": "bear",
+            "title": "Say hi to your bear",
+            "description": "Your cub lives at the bottom of the Explorer. Click to pet, drag to carry, ⚽ to play. It grows from a 20 px cub to a 30 px bear as you code.\n[Show the bear](command:butter.showBear)",
+            "media": {
+              "image": "media/walkthrough/bear.jpg",
+              "altText": "The pixel bear in different moods"
+            },
+            "completionEvents": [
+              "onCommand:butter.showBear"
+            ]
+          },
+          {
+            "id": "theme",
+            "title": "Pick a warm theme",
+            "description": "12 golden themes, including Butter One (One Dark Pro style) and Butter Bearded.\n[Switch theme](command:butter.switchTheme)",
+            "media": {
+              "image": "media/walkthrough/themes.jpg",
+              "altText": "All Butter themes"
+            },
+            "completionEvents": [
+              "onCommand:butter.switchTheme"
+            ]
+          },
+          {
+            "id": "health",
+            "title": "Breaks that feed your bear",
+            "description": "After each hour of active coding the bear suggests water or a stretch. Taking it gives +5 XP and 🍯. Answer from the status bar: done, snooze or skip.\n[Stretch now](command:butter.stretchNow)",
+            "media": {
+              "image": "media/walkthrough/bear.jpg",
+              "altText": "Bear stretching"
+            },
+            "completionEvents": [
+              "onCommand:butter.stretchNow",
+              "onCommand:butter.logWater"
+            ]
+          },
+          {
+            "id": "focus",
+            "title": "Focus sessions",
+            "description": "25 minutes of focus, then a 5 minute break. The bear stays quiet while you work.\n[Start focus](command:butter.toggleFocus)",
+            "media": {
+              "image": "media/walkthrough/bear.jpg",
+              "altText": "Focus timer"
+            },
+            "completionEvents": [
+              "onCommand:butter.toggleFocus"
+            ]
+          },
+          {
+            "id": "claude",
+            "title": "Connect Claude Code (optional)",
+            "description": "The bear and status bar show what Claude is doing and turn amber when it needs you. Click to jump to its terminal.\n[Connect Claude Code](command:butter.connectClaude)",
+            "media": {
+              "image": "media/walkthrough/claude.jpg",
+              "altText": "Claude Code status on the bear"
+            },
+            "completionEvents": [
+              "onCommand:butter.connectClaude"
+            ]
+          }
+        ]
       }
     ]
   },
